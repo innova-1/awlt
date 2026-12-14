@@ -27,9 +27,19 @@ eval/adapters.py      模型适配层（新增模型只加一个子类）
 eval/normalize.py     字母 -> 选项原文的确定性展开（不改变模型的选择）
 eval/gen_mmar.py      生成入口，产出官方脚本可直接读的 predictions.json
 eval/score_mmar.py    打分（复用官方 string_match，并交叉核对官方脚本）
-docs/                 协议、结果与坑
-third_party/          官方代码（video-SALMONN-2、MMAR）
+docs/                 环境、协议、结果、进度
+requirements.txt      推理侧依赖（版本取自实测环境）
+third_party/          官方代码（video-SALMONN-2、MMAR；不入库）
 ```
+
+文档入口：
+
+| 文档 | 内容 |
+|---|---|
+| [`docs/environment.md`](docs/environment.md) | **环境**：硬件、版本约束、安装、自检、已知坑 |
+| [`docs/mmar-eval.md`](docs/mmar-eval.md) | 评测协议：数据、计分、题面、归一化 |
+| [`docs/results.md`](docs/results.md) | 结果与判读 |
+| [`docs/progress.md`](docs/progress.md) | 进度：已完成 / 下一步 |
 
 ## 数据与权重位置
 

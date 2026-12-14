@@ -1,0 +1,33 @@
+# awlt —— MMAR 评测环境（推理侧）
+# 版本取自实测可用的环境（/ssd/yanjc/anaconda3/envs/awlt），不是照抄上游。
+# 换版本前先读 docs/environment.md 的「版本约束」一节。
+
+# ---- 核心：模型与张量 ----
+# SALMONN-2 的 custom code 声明 transformers>=4.57,<5：
+#   4.57 以下不认 Qwen3 的 tokenizer 配置，5.x 改了 ProcessorMixin 接口。
+# torch 2.9 起 torchaudio.load 默认走 torchcodec 后端（见下方「不必装」）。
+torch==2.9.0
+torchaudio==2.9.0
+transformers==4.57.6
+accelerate==1.16.0
+huggingface-hub==0.36.2
+tokenizers==0.22.2
+safetensors==0.8.0
+
+# ---- 数值与音频读入 ----
+# 用 scipy.io.wavfile 读 wav，绕开 torchcodec。
+numpy==2.2.6
+scipy==1.17.1
+
+# ---- demo 服务 ----
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.14.4
+
+# ---- 不必装（列出来避免有人"补全"后反而坏掉）----
+# torchcodec : torchaudio 2.9 的默认音频后端，需要系统级 FFmpeg 共享库。
+#              本项目改用 scipy 读波形，全程不依赖它；装了也不会更快。
+# soundfile  : 同样非必需，processor 接受 {"array","sampling_rate"} 入参。
+# peft       : 只在训练 LoRA 时需要，推理链路用不到。
+# gradio     : demo 用 fastapi + 单文件 HTML 实现，装 gradio 会连带改 fastapi/pydantic，
+#              有把现有可跑环境弄坏的风险。

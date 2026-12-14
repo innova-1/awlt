@@ -1,9 +1,10 @@
-# 只入库 docs / demo / eval + 根 README（数据、权重、官方代码均不入库）
+# 只入库 docs / demo / eval + 根 README 与依赖清单（数据、权重、官方代码均不入库）
 /*
 !/docs/
 !/demo/
 !/eval/
 !/README.md
+!/requirements.txt
 !/.gitignore
 
 # 放行目录之后，再排除里面的杂项
