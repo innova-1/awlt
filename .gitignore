@@ -1,0 +1,17 @@
+# 只入库 docs / demo / eval（当前阶段：代码与文档；数据、权重、官方代码均不入库）
+/*
+!/docs/
+!/demo/
+!/eval/
+!/.gitignore
+
+# 放行目录之后，再排除里面的杂项
+__pycache__/
+*.py[cod]
+*.so
+.Python
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+*.log
+*.tmp

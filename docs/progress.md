@@ -1,0 +1,52 @@
+# 进度
+
+> **用途**：只记"做完了什么、正在做什么、接下来做什么"。
+> 协议与细节见 [`mmar-eval.md`](mmar-eval.md)，数字与判读见 [`results.md`](results.md)。
+> **更新规则**：每完成一个实验或做出一个决定，追加一行。
+
+## 当前状态
+
+阶段 ①（评测基线）已完成：SALMONN-2-8B 在 MMAR 官方口径下 **62.60%（626/1000）**，
+模型卡 64.5，差 1.9pp。demo 网页版可用。阶段 ② 尚未开始。
+
+## 已完成
+
+| # | 事项 | 结果 | 证据 |
+|---|---|---|---|
+| 1 | 搭项目骨架与官方代码 | `eval/` 五模块 + `demo/` + `docs/`；`third_party/` 放官方 repo（不入库） | 本仓库 |
+| 2 | 准备 MMAR 数据 | meta 1000 条，音频 1000 个 wav（3.5 GB），1:1 对上 | `/ssd/yanjc/Data/audio/mmar` |
+| 3 | 找到可用权重 | HF `marcoyang/SALMONN-2-8B`（17 GB，带 auto_map 自定义代码） | `/ssd/yanjc/models/SALMONN-2-8B` |
+| 4 | 打通推理管线 | torchcodedc 缺失 → 改用 scipy 读波形；断点续跑误缓存空预测 → 已修 | `eval/adapters.py`、`eval/gen_mmar.py` |
+| 5 | 全量评测 | **62.60%（626/1000）**，官方脚本独立复核逐位一致 | `results.md` |
+| 6 | 字母→原文归一化 | 640/1000 需展开；文本准确率与字母准确率相等，不虚高 | `eval/normalize.py` |
+| 7 | 格式对照实验 | 只回字母由**选项字母标签**诱发，非模型全局习惯 | `docs/mmar-eval.md` §4.5.1 |
+| 8 | 网页 demo | FastAPI + 单文件 HTML，支持抽题/上传/自由提问 | `demo/` |
+
+## 进行中
+
+- 无。
+
+## 下一步（短期，按优先级）
+
+| # | 事项 | 为什么现在做 | 预估 |
+|---|---|---|---|
+| 1 | **无字母题面全量重跑** | 对照实验显示去掉字母标签即可直接输出原文；若准确率稳定在 62.6% 附近，主线切到无字母口径，`normalize.py` 退为兜底，协议更干净 | 30 min |
+| 2 | 题面敏感性（`text_only` / `bare` 全量） | 目前只跑了一种题面，换题面的波动未知 | 各 30 min |
+| 3 | `video-SALMONN-2-Pro-8B` 接入 | 音视频线对照，看音频推理是否被视觉 pretrain 拖累 | 1 天（含下载） |
+| 4 | demo 增补 | 多轮对话、批量对比、录音（需 HTTPS） | 视需要 |
+
+## 长期
+
+- 音频侧的"判别式读法"可行性（对应视觉侧的答案位置 logits）。
+- 与 [jev-latent-loop](../../jev-latent-loop) 的 K/R 机制做对照。
+
+## 已知坑
+
+| 坑 | 症状 | 处置 |
+|---|---|---|
+| torchcodec 缺失 | 全部空预测，`ImportError: TorchCodec is required` | 改用 scipy 读 wav，传 `{"array","sampling_rate"}` |
+| `HF_ENDPOINT=hf-mirror.com` | `huggingface_hub` 报"资源不在 huggingface.co" | 下载时显式 `HF_ENDPOINT=https://huggingface.co` |
+| 本地权重无权限 | `/ssd/common/LLMs/SALMONN-2-8B` 是 `srt22:srt22 700` | 改用 HF 同名公开仓 |
+| `fix_mistral_regex` | transformers 4.57.6 不认该参数 | 适配器里 try/except 降级 |
+| 断点续跑缓存空预测 | 报错的题被当成"已完成" | 只认非空预测 |
+| 浏览器禁用麦克风 | `http://` 下 `getUserMedia` 不可用 | 上传文件；录音需 HTTPS |

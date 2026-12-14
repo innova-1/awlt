@@ -1,0 +1,149 @@
+"""模型适配层：把"一段音频 + 一句题面"变成一次生成。
+
+每个适配器只做三件事：加载、构造输入、生成。题面构造在 eval/prompts.py，
+数据在 eval/mmar_data.py，计分在 eval/score_mmar.py——三者互不依赖。
+
+新增一个模型 = 新写一个 Adapter 子类并在 ADAPTERS 里注册，不动其它文件。
+"""
+
+from __future__ import annotations
+
+import abc
+from typing import Any
+
+
+class ModelAdapter(abc.ABC):
+    """生成式音频模型的最小接口。"""
+
+    name: str = "base"
+
+    def __init__(self, model_path: str, device: str = "cuda", dtype: str = "bfloat16"):
+        self.model_path = model_path
+        self.device = device
+        self.dtype = dtype
+        self.model = None
+        self.processor = None
+
+    @abc.abstractmethod
+    def load(self) -> None:
+        """加载权重与 processor，常驻显存。"""
+
+    @abc.abstractmethod
+    def build_inputs(self, audio_path: str, instruction: str) -> dict[str, Any]:
+        """构造一次前向的输入张量（不含 batch 维度以外的处理）。"""
+
+    @abc.abstractmethod
+    def decode(self, output_ids) -> str:
+        """把生成的 token 解成文本。"""
+
+    def generate(
+        self,
+        audio_path: str,
+        instruction: str,
+        *,
+        max_new_tokens: int = 256,
+        do_sample: bool = False,
+        temperature: float = 1.0,
+        top_p: float = 1.0,
+        top_k: int | None = None,
+    ) -> str:
+        """一次问答。默认贪心；采样参数仅在 do_sample=True 时下传。"""
+        import torch
+
+        inputs = self.build_inputs(audio_path, instruction)
+        inputs = {k: v.to(self.device) for k, v in inputs.items() if hasattr(v, "to")}
+
+        kwargs: dict[str, Any] = {
+            "max_new_tokens": max_new_tokens,
+            "do_sample": do_sample,
+        }
+        if do_sample:
+            kwargs.update(temperature=temperature, top_p=top_p)
+            if top_k is not None:
+                kwargs["top_k"] = top_k
+
+        with torch.inference_mode():
+            out = self.model.generate(**inputs, **kwargs)
+        return self.decode(out[0])
+
+
+class Salmonn2Adapter(ModelAdapter):
+    """SALMONN-2（`marcoyang/SALMONN-2-8B`）：SPEAR 编码器 + Qwen3-8B。
+
+    走 HF 原生路径（config 里带 auto_map，trust_remote_code 即可），
+    不依赖 bytedance/SALMONN 仓库。
+
+    processor 负责：加载并重采样音频、算 128-bin fbank、套 chat template、
+    把 `<audio>` 换成模型内部标记。因此 instruction 里**不能**出现 `<audio>`。
+    """
+
+    name = "salmonn2"
+
+    def load(self) -> None:
+        import torch
+        from transformers import AutoModelForCausalLM, AutoProcessor
+
+        dtype = getattr(torch, self.dtype)
+        # 模型卡写法是 `fix_mistral_regex=False`，但该参数在新版 transformers 才显式支持；
+        # 4.57.x 会把它透传给 tokenizer 并可能报错，因此不支持时退回普通调用。
+        try:
+            self.processor = AutoProcessor.from_pretrained(
+                self.model_path, trust_remote_code=True, fix_mistral_regex=False
+            )
+        except (TypeError, ValueError):
+            self.processor = AutoProcessor.from_pretrained(
+                self.model_path, trust_remote_code=True
+            )
+        self.model = AutoModelForCausalLM.from_pretrained(
+            self.model_path,
+            trust_remote_code=True,
+            dtype=dtype,
+            device_map=self.device,
+        ).eval()
+        # 注册时间戳 token（inject_temporal_embedding_nl=True 时必须）
+        self.processor.prepare_model(self.model)
+
+    @staticmethod
+    def _load_wav(path: str):
+        """用 scipy 读 wav -> (float32 单声道, 采样率)。
+
+        不用 torchaudio.load：torchaudio 2.9 的 load 默认走 torchcodec 后端，
+        本环境没装（也没装 soundfile）。processor 本身接受
+        `{"array": ..., "sampling_rate": ...}`，所以这里自己读波形即可。
+        MMAR 的 wav 是 48 kHz 立体声 16-bit PCM，重采样由 processor 负责。
+        """
+        import numpy as np
+        from scipy.io import wavfile
+
+        sr, data = wavfile.read(path)
+        if data.dtype == np.int16:
+            data = data.astype(np.float32) / 32768.0
+        elif data.dtype == np.int32:
+            data = data.astype(np.float32) / 2147483648.0
+        else:
+            data = data.astype(np.float32)
+        if data.ndim == 2:
+            data = data.mean(axis=1)
+        return np.ascontiguousarray(data), int(sr)
+
+    def build_inputs(self, audio_path: str, instruction: str) -> dict[str, Any]:
+        wav, sr = self._load_wav(audio_path)
+        return self.processor(
+            audios=[{"array": wav, "sampling_rate": sr}], instruction=instruction
+        )
+
+    def decode(self, output_ids) -> str:
+        return self.processor.decode(output_ids)
+
+
+ADAPTERS: dict[str, type[ModelAdapter]] = {
+    Salmonn2Adapter.name: Salmonn2Adapter,
+}
+
+
+def build_adapter(name: str, model_path: str, device: str, dtype: str) -> ModelAdapter:
+    if name not in ADAPTERS:
+        raise KeyError(f"未知模型适配器: {name}；可选 {sorted(ADAPTERS)}")
+    adapter = ADAPTERS[name](model_path, device=device, dtype=dtype)
+    adapter.load()
+    return adapter
