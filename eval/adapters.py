@@ -135,6 +135,34 @@ class Salmonn2Adapter(ModelAdapter):
     def decode(self, output_ids) -> str:
         return self.processor.decode(output_ids)
 
+    def forward_logits(self, audio_path: str, instruction: str, label_ids: list[int]):
+        """一次前向，返回最后一个有效位置在 label_ids 上的概率。
+
+        与 generate 走同一条输入构造路径（processor 会套 chat template 并注入音频
+        embedding），区别只是不做解码。SALMONN 的 forward 直接返回 base_llm 的
+        CausalLMOutput，所以 `out.logits` 可用。
+
+        注意：模型内部会在 `<|vision_start|>` 位置插入音频帧 embedding 和时间戳
+        embedding，序列长度大于 `input_ids`。这里按 batch=1 处理（无右侧 padding），
+        直接取 -1 即最后一位。
+        """
+        import torch
+
+        from readout import readout_probs
+
+        inputs = self.build_inputs(audio_path, instruction)
+        inputs = {k: v.to(self.device) for k, v in inputs.items() if hasattr(v, "to")}
+
+        with torch.inference_mode():
+            out = self.model(
+                input_ids=inputs["input_ids"],
+                attention_mask=inputs["attention_mask"],
+                audio_features=inputs["audio_features"],
+                audio_lengths=inputs["audio_lengths"],
+                audio_counts=inputs["audio_counts"],
+            )
+        return readout_probs(out.logits[0, -1, :], label_ids)
+
 
 ADAPTERS: dict[str, type[ModelAdapter]] = {
     Salmonn2Adapter.name: Salmonn2Adapter,
