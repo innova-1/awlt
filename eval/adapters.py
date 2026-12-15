@@ -94,12 +94,27 @@ class Salmonn2Adapter(ModelAdapter):
             self.processor = AutoProcessor.from_pretrained(
                 self.model_path, trust_remote_code=True
             )
-        self.model = AutoModelForCausalLM.from_pretrained(
-            self.model_path,
-            trust_remote_code=True,
-            dtype=dtype,
-            device_map=self.device,
-        ).eval()
+        # transformers 5.x 默认用 meta tensor 惰性加载，SALMONN 的 Zipformer 自定义代码
+        # 在 __init__ 里缓存位置编码、之后再 .to()，从 meta 张量搬不出来
+        # （NotImplementedError: Cannot copy out of meta tensor）。
+        # low_cpu_mem_usage=False 强制走实体化路径，代价是先落到 CPU 再上卡。
+        try:
+            self.model = AutoModelForCausalLM.from_pretrained(
+                self.model_path,
+                trust_remote_code=True,
+                dtype=dtype,
+                low_cpu_mem_usage=False,
+            )
+            self.model = self.model.to(self.device)
+        except TypeError:
+            # 老版本 transformers 无此参数
+            self.model = AutoModelForCausalLM.from_pretrained(
+                self.model_path,
+                trust_remote_code=True,
+                dtype=dtype,
+                device_map=self.device,
+            )
+        self.model = self.model.eval()
         # 注册时间戳 token（inject_temporal_embedding_nl=True 时必须）
         self.processor.prepare_model(self.model)
 
