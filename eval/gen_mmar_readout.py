@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from adapters import build_adapter  # noqa: E402
 from mmar_data import coverage, load_mmar  # noqa: E402
+from prompts import build_prompt  # noqa: E402
 from readout import LETTERS, build_readout_prompt, resolve_label_ids  # noqa: E402
 
 DEFAULT_META = "/ssd/yanjc/Data/audio/mmar/meta/MMAR-meta.json"
@@ -43,6 +44,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out", required=True)
     p.add_argument("--tail", default="The correct answer is (",
                    help="答案前缀，见 eval/readout.py")
+    p.add_argument("--prompt-style", choices=("readout", "generative"), default="readout",
+                   help="readout=论文式题面；generative=与生成式逐字一致的题面")
+    p.add_argument("--preset", default="letter_text",
+                   help="--prompt-style generative 时使用哪套题面")
     p.add_argument("--paren", action="store_true", help="用 '(A' 形态的标签")
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--device", default="cuda")
@@ -88,7 +93,10 @@ def main() -> None:
         if s.id in results:
             continue
 
-        prompt = build_readout_prompt(s.question, s.choices, tail=args.tail)
+        if args.prompt_style == "generative":
+            prompt = build_prompt(s.question, s.choices, args.preset)
+        else:
+            prompt = build_readout_prompt(s.question, s.choices, tail=args.tail)
         t0 = time.time()
         try:
             probs = adapter.forward_logits(s.audio, prompt, label_ids[: len(s.choices)])

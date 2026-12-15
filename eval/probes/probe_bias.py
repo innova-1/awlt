@@ -49,6 +49,8 @@ def main() -> None:
     debias_sum = 0.0         # 每题轮转平均准确率之和 -> 去偏估计
     consistent = 0
     n_items = 0
+    always_a = 0             # 所有轮转都选 A 位的题数
+    a_any = 0                # 至少一次选 A 位的题数
 
     for i, s in enumerate(samples, 1):
         k = len(s.choices)
@@ -60,6 +62,7 @@ def main() -> None:
             continue
 
         picked = []
+        picked_pos = []
         correct_rots = 0
         for rot in range(k):
             # 循环右移 rot 位：内容顺序旋转，位置随之变化
@@ -70,12 +73,17 @@ def main() -> None:
             p = max(range(k), key=lambda t: probs[t])
             # 位置 p 上放的是原内容 order[p]
             picked.append(order[p])
+            picked_pos.append(p)
             pos_dist[LETTERS[p]] += 1
             if order[p] == gold_i:
                 correct_rots += 1
 
         if picked[0] == gold_i:
             raw_correct += 1
+        if all(pp == 0 for pp in picked_pos):
+            always_a += 1
+        if 0 in picked_pos:
+            a_any += 1
         # 内容一致性：k 次轮转里选中的原内容是否都一样
         if len(set(picked)) == 1:
             consistent += 1
