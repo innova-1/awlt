@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adapters import build_adapter  # noqa: E402
 from mmar_data import coverage, load_mmar  # noqa: E402
 from prompts import build_prompt  # noqa: E402
-from readout import LETTERS, build_readout_prompt, resolve_label_ids  # noqa: E402
+from readout import build_readout_prompt, get_alphabet, resolve_label_ids  # noqa: E402
 
 DEFAULT_META = "/ssd/yanjc/Data/audio/mmar/meta/MMAR-meta.json"
 DEFAULT_AUDIO_ROOT = "/ssd/yanjc/Data/audio/mmar/extract"
@@ -49,6 +49,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--preset", default="letter_text",
                    help="--prompt-style generative 时使用哪套题面")
     p.add_argument("--paren", action="store_true", help="用 '(A' 形态的标签")
+    p.add_argument("--alphabet", default="abcd",
+                   help="选项标签字母表：abcd / xyz / qrst（见 eval/readout.py）")
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--device", default="cuda")
     p.add_argument("--dtype", default="bfloat16")
@@ -81,8 +83,11 @@ def main() -> None:
         print(f"[resume] 已完成 {len(done)} 条")
 
     adapter = build_adapter(args.model, args.model_path, args.device, args.dtype)
-    label_ids = resolve_label_ids(adapter.processor.tokenizer, MAX_OPTIONS, paren=args.paren)
-    print(f"[readout] 标签 id = {label_ids}  (paren={args.paren}, tail={args.tail!r})")
+    letters = get_alphabet(args.alphabet)
+    label_ids = resolve_label_ids(adapter.processor.tokenizer, MAX_OPTIONS, paren=args.paren,
+                                  alphabet=args.alphabet)
+    print(f"[readout] 字母表 = {args.alphabet} {letters[:MAX_OPTIONS]}  "
+          f"标签 id = {label_ids}  (paren={args.paren}, tail={args.tail!r})")
 
     results = dict(done)
     detail_f = detail_path.open("a" if done and not args.no_resume else "w", encoding="utf-8")
@@ -94,9 +99,11 @@ def main() -> None:
             continue
 
         if args.prompt_style == "generative":
-            prompt = build_prompt(s.question, s.choices, args.preset)
+            prompt = build_prompt(s.question, s.choices, args.preset,
+                                  alphabet=args.alphabet)
         else:
-            prompt = build_readout_prompt(s.question, s.choices, tail=args.tail)
+            prompt = build_readout_prompt(s.question, s.choices, tail=args.tail,
+                                          alphabet=args.alphabet)
         t0 = time.time()
         try:
             probs = adapter.forward_logits(s.audio, prompt, label_ids[: len(s.choices)])
@@ -111,7 +118,7 @@ def main() -> None:
                         "probs": None, "error": err})
         else:
             k = max(range(len(probs)), key=lambda j: probs[j])
-            letter = LETTERS[k]
+            letter = letters[k]
             rec = dict(s.raw)
             rec.update({
                 "model_prediction": s.choices[k],       # 官方 scorer 吃原文
@@ -141,7 +148,7 @@ def main() -> None:
     atomic_write_json(pred_path, list(results.values()))
     atomic_write_json(out_dir / "run_meta.json", {
         "adapter": args.model, "model_path": args.model_path,
-        "tail": args.tail, "paren": args.paren,
+        "tail": args.tail, "paren": args.paren, "alphabet": args.alphabet,
         "label_ids": label_ids, "n_samples": len(samples), "n_done": len(results),
         "elapsed_sec": round(time.time() - t0_all, 1),
     })

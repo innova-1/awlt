@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500">
+<rect width="960" height="500" fill="#fcfcfb"/>
+<text x="70" y="26" font-size="16" font-weight="600" fill="#0b0b0b">可靠性图：分箱置信度 vs 组内正确率</text>
+<text x="70" y="44" font-size="11" fill="#52514e">虚线为完全校准（对角）；点越接近虚线，置信度越可信</text>
+<text x="255" y="58" text-anchor="middle" font-size="14" font-weight="600" fill="#0b0b0b">MMSU（n=1633）</text>
+<line x1="100" y1="78" x2="118" y2="78" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="109" cy="78" r="3.5" fill="#2a78d6"/>
+<text x="124" y="82" font-size="11" fill="#52514e">学生</text>
+<line x1="144" y1="78" x2="162" y2="78" stroke="#eb6834" stroke-width="2"/>
+<circle cx="153" cy="78" r="3.5" fill="#eb6834"/>
+<text x="168" y="82" font-size="11" fill="#52514e">单次读出</text>
+<line x1="202" y1="78" x2="220" y2="78" stroke="#1baf7a" stroke-width="2"/>
+<circle cx="211" cy="78" r="3.5" fill="#1baf7a"/>
+<text x="226" y="82" font-size="11" fill="#52514e">边缘化</text>
+<line x1="130.0" y1="120" x2="130.0" y2="440" stroke="#e8e7e3" stroke-width="1"/>
+<line x1="130" y1="440.0" x2="460" y2="440.0" stroke="#e8e7e3" stroke-width="1"/>
+<text x="130.0" y="456" text-anchor="middle" font-size="11" fill="#52514e">0</text>
+<text x="122" y="444.0" text-anchor="end" font-size="11" fill="#52514e">0</text>
+<line x1="212.5" y1="120" x2="212.5" y2="440" stroke="#e8e7e3" stroke-width="1"/>
+<line x1="130" y1="360.0" x2="460" y2="360.0" stroke="#e8e7e3" stroke-width="1"/>
+<text x="212.5" y="456" text-anchor="middle" font-size="11" fill="#52514e">0.25</text>
+<text x="122" y="364.0" text-anchor="end" font-size="11" fill="#52514e">0.25</text>
+<line x1="295.0" y1="120" x2="295.0" y2="440" stroke="#e8e7e3" stroke-width="1"/>
+<line x1="130" y1="280.0" x2="460" y2="280.0" stroke="#e8e7e3" stroke-width="1"/>
+<text x="295.0" y="456" text-anchor="middle" font-size="11" fill="#52514e">0.5</text>
+<text x="122" y="284.0" text-anchor="end" font-size="11" fill="#52514e">0.5</text>
+<line x1="377.5" y1="120" x2="377.5" y2="440" stroke="#e8e7e3" stroke-width="1"/>
+<line x1="130" y1="200.0" x2="460" y2="200.0" stroke="#e8e7e3" stroke-width="1"/>
+<text x="377.5" y="456" text-anchor="middle" font-size="11" fill="#52514e">0.75</text>
+<text x="122" y="204.0" text-anchor="end" font-size="11" fill="#52514e">0.75</text>
+<line x1="460.0" y1="120" x2="460.0" y2="440" stroke="#e8e7e3" stroke-width="1"/>
+<line x1="130" y1="120.0" x2="460" y2="120.0" stroke="#e8e7e3" stroke-width="1"/>
+<text x="460.0" y="456" text-anchor="middle" font-size="11" fill="#52514e">1</text>
+<text x="122" y="124.0" text-anchor="end" font-size="11" fill="#52514e">1</text>
+<line x1="130" y1="440" x2="460" y2="120" stroke="#b8b7b0" stroke-width="1.5" stroke-dasharray="5 4"/>
+<g transform="translate(90,80)">
+<path d="M133.9,235.6 L157.1,266.6 L187.5,220.1 L220.6,206.7 L253.8,190.1 L288.9,130.4 L321.3,121.1 L360.6,50.7" fill="none" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="133.9" cy="235.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="157.1" cy="266.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="187.5" cy="220.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="220.6" cy="206.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="253.8" cy="190.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="288.9" cy="130.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="321.3" cy="121.1" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="360.6" cy="50.7" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+</g>
+<g transform="translate(90,80)">
+<path d="M137.9,360.0 L159.7,242.4 L190.4,254.9 L220.9,247.5 L254.7,205.4 L288.4,209.7 L321.4,196.6 L364.9,78.6" fill="none" stroke="#eb6834" stroke-width="2"/>
+<circle cx="137.9" cy="360.0" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="159.7" cy="242.4" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="190.4" cy="254.9" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="220.9" cy="247.5" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="254.7" cy="205.4" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="288.4" cy="209.7" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="321.4" cy="196.6" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="364.9" cy="78.6" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+</g>
+<g transform="translate(90,80)">
+<path d="M132.8,360.0 L157.7,264.0 L189.5,244.3 L221.0,227.9 L255.1,194.8 L287.2,184.1 L320.8,159.7 L364.9,63.7" fill="none" stroke="#1baf7a" stroke-width="2"/>
+<circle cx="132.8" cy="360.0" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="157.7" cy="264.0" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="189.5" cy="244.3" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="221.0" cy="227.9" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="255.1" cy="194.8" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="287.2" cy="184.1" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="320.8" cy="159.7" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="364.9" cy="63.7" r="4" fill="#1baf7a" stroke="#fcfcfb" stroke-width="2"/>
+</g>
+<text x="368.6" y="54.7" font-size="11" fill="#52514e">学生</text>
+<text x="372.9" y="68.7" font-size="11" fill="#52514e">边缘化</text>
+<text x="372.9" y="82.7" font-size="11" fill="#52514e">单次读出</text>
+<text x="295.0" y="478" text-anchor="middle" font-size="12" fill="#52514e">置信度</text>
+<text x="56" y="280.0" text-anchor="middle" font-size="12" fill="#52514e" transform="rotate(-90 56,280.0)">实际正确率</text>
+<text x="745" y="58" text-anchor="middle" font-size="14" font-weight="600" fill="#0b0b0b">MMAR 留出（n=163）</text>
+<line x1="590" y1="78" x2="608" y2="78" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="599" cy="78" r="3.5" fill="#2a78d6"/>
+<text x="614" y="82" font-size="11" fill="#52514e">学生</text>
+<line x1="634" y1="78" x2="652" y2="78" stroke="#eb6834" stroke-width="2"/>
+<circle cx="643" cy="78" r="3.5" fill="#eb6834"/>
+<text x="658" y="82" font-size="11" fill="#52514e">单次读出</text>
+<line x1="620.0" y1="120" x2="620.0" y2="440" stroke="#e8e7e3" stroke-width="1"/>
+<line x1="620" y1="440.0" x2="950" y2="440.0" stroke="#e8e7e3" stroke-width="1"/>
+<text x="620.0" y="456" text-anchor="middle" font-size="11" fill="#52514e">0</text>
+<text x="612" y="444.0" text-anchor="end" font-size="11" fill="#52514e">0</text>
+<line x1="702.5" y1="120" x2="702.5" y2="440" stroke="#e8e7e3" stroke-width="1"/>
+<line x1="620" y1="360.0" x2="950" y2="360.0" stroke="#e8e7e3" stroke-width="1"/>
+<text x="702.5" y="456" text-anchor="middle" font-size="11" fill="#52514e">0.25</text>
+<text x="612" y="364.0" text-anchor="end" font-size="11" fill="#52514e">0.25</text>
+<line x1="785.0" y1="120" x2="785.0" y2="440" stroke="#e8e7e3" stroke-width="1"/>
+<line x1="620" y1="280.0" x2="950" y2="280.0" stroke="#e8e7e3" stroke-width="1"/>
+<text x="785.0" y="456" text-anchor="middle" font-size="11" fill="#52514e">0.5</text>
+<text x="612" y="284.0" text-anchor="end" font-size="11" fill="#52514e">0.5</text>
+<line x1="867.5" y1="120" x2="867.5" y2="440" stroke="#e8e7e3" stroke-width="1"/>
+<line x1="620" y1="200.0" x2="950" y2="200.0" stroke="#e8e7e3" stroke-width="1"/>
+<text x="867.5" y="456" text-anchor="middle" font-size="11" fill="#52514e">0.75</text>
+<text x="612" y="204.0" text-anchor="end" font-size="11" fill="#52514e">0.75</text>
+<line x1="950.0" y1="120" x2="950.0" y2="440" stroke="#e8e7e3" stroke-width="1"/>
+<line x1="620" y1="120.0" x2="950" y2="120.0" stroke="#e8e7e3" stroke-width="1"/>
+<text x="950.0" y="456" text-anchor="middle" font-size="11" fill="#52514e">1</text>
+<text x="612" y="124.0" text-anchor="end" font-size="11" fill="#52514e">1</text>
+<line x1="620" y1="440" x2="950" y2="120" stroke="#b8b7b0" stroke-width="1.5" stroke-dasharray="5 4"/>
+<g transform="translate(580,80)">
+<path d="M137.7,120.0 L158.5,249.2 L188.4,220.0 L221.3,137.4 L255.1,200.0 L284.2,128.9 L315.1,104.0 L361.4,51.9" fill="none" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="137.7" cy="120.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="158.5" cy="249.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="188.4" cy="220.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="221.3" cy="137.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="255.1" cy="200.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="284.2" cy="128.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="315.1" cy="104.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="361.4" cy="51.9" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="2"/>
+</g>
+<g transform="translate(580,80)">
+<path d="M138.5,360.0 L162.1,286.2 L190.3,264.0 L220.6,179.1 L256.6,131.4 L287.4,200.0 L318.3,192.4 L362.0,86.5" fill="none" stroke="#eb6834" stroke-width="2"/>
+<circle cx="138.5" cy="360.0" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="162.1" cy="286.2" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="190.3" cy="264.0" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="220.6" cy="179.1" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="256.6" cy="131.4" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="287.4" cy="200.0" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="318.3" cy="192.4" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+<circle cx="362.0" cy="86.5" r="4" fill="#eb6834" stroke="#fcfcfb" stroke-width="2"/>
+</g>
+<text x="369.4" y="55.9" font-size="11" fill="#52514e">学生</text>
+<text x="370.0" y="90.5" font-size="11" fill="#52514e">单次读出</text>
+<text x="785.0" y="478" text-anchor="middle" font-size="12" fill="#52514e">置信度</text>
+<text x="546" y="280.0" text-anchor="middle" font-size="12" fill="#52514e" transform="rotate(-90 546,280.0)">实际正确率</text>
+</svg>

@@ -19,6 +19,18 @@ from dataclasses import dataclass
 
 LETTERS = string.ascii_uppercase
 
+# 与 eval/readout.py 保持同一套字母表，避免两条线用不同标签
+ALPHABETS: dict[str, str] = {
+    "abcd": string.ascii_uppercase,
+    "xyz": "XYZWIJKLMNOPQRSTUVABCDEFGH",
+    # 打乱版：把 Y 从第 2 槽挪到第 3 槽、X 从第 1 槽挪到第 2 槽，
+    # 用来分开"字母 token 先验"与"槽位偏好"——两者在顺序字母表里是绑死的。
+    "xyz_swap": "XWYZIJKLMNOPQRSTUVABCDEFGH",
+    "qrst": "QRSTUVWXYZABCDEFGHIJKLMNOP",
+    "digit": "1234567890",                 # 数字单 token（1->16, 2->17, ...）
+    "lower": "abcdefghij",                 # 小写单 token（a->64, b->65, ...）
+}
+
 
 @dataclass(frozen=True)
 class PromptSpec:
@@ -29,9 +41,10 @@ class PromptSpec:
     instruction: str        # 放在选项之后
     options_first: bool = False
 
-    def render(self, question: str, choices: list[str]) -> str:
+    def render(self, question: str, choices: list[str], alphabet: str | None = None) -> str:
+        letters = ALPHABETS.get(alphabet or "abcd", LETTERS)
         opts = "\n".join(
-            self.option_format.format(letter=LETTERS[i], text=c)
+            self.option_format.format(letter=letters[i], text=c)
             for i, c in enumerate(choices)
         )
         parts = [opts, "Question: " + question] if self.options_first else [question, opts]
@@ -76,5 +89,10 @@ def get_preset(name: str) -> PromptSpec:
     return PRESETS[name]
 
 
-def build_prompt(question: str, choices: list[str], preset: str = DEFAULT_PRESET) -> str:
-    return get_preset(preset).render(question, choices)
+def build_prompt(
+    question: str,
+    choices: list[str],
+    preset: str = DEFAULT_PRESET,
+    alphabet: str | None = None,
+) -> str:
+    return get_preset(preset).render(question, choices, alphabet=alphabet)

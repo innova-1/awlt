@@ -1,8 +1,9 @@
-# 只入库 docs / demo / eval + 根 README 与依赖清单（数据、权重、官方代码均不入库）
+# 只入库 docs / demo / eval / train + 根 README 与依赖清单（数据、权重、官方代码均不入库）
 /*
 !/docs/
 !/demo/
 !/eval/
+!/train/
 !/README.md
 !/requirements.txt
 !/.gitignore

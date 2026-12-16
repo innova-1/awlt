@@ -17,30 +17,56 @@ import string
 
 LETTERS = string.ascii_uppercase
 
+# 可选标签字母表。默认 A–Z；xyz 用于剥离"标签 token 自身先验"的实验：
+# 同样是 4 选 1，只把标签换成 X/Y/Z/W，看 A 位过预测是否跟着走。
+ALPHABETS: dict[str, str] = {
+    "abcd": string.ascii_uppercase,
+    "xyz": "XYZWIJKLMNOPQRSTUVABCDEFGH",   # 前 6 位覆盖 MMAR 的最多选项数
+    # 打乱版：把 Y 从第 2 槽挪到第 3 槽、X 从第 1 槽挪到第 2 槽，
+    # 用来分开"字母 token 先验"与"槽位偏好"——两者在顺序字母表里是绑死的。
+    "xyz_swap": "XWYZIJKLMNOPQRSTUVABCDEFGH",
+    "qrst": "QRSTUVWXYZABCDEFGHIJKLMNOP",
+    "digit": "1234567890",                 # 数字单 token（1->16, 2->17, ...）
+    "lower": "abcdefghij",                 # 小写单 token（a->64, b->65, ...）
+}
+
+
+def get_alphabet(name: str | None) -> str:
+    if not name:
+        return LETTERS
+    if name not in ALPHABETS:
+        raise KeyError(f"未知字母表 {name!r}；可选 {sorted(ALPHABETS)}")
+    return ALPHABETS[name]
+
 
 def build_readout_prompt(
     question: str,
     choices: list[str],
     tail: str = "The correct answer is (",
+    alphabet: str | None = None,
 ) -> str:
     """渲染读出题面。选项按 (A)(B)… 编号，最后接答案前缀。"""
     if not choices:
         raise ValueError("choices 不能为空")
-    if len(choices) > len(LETTERS):
-        raise ValueError(f"选项数 {len(choices)} 超过可用标签数 {len(LETTERS)}")
-    opts = "\n".join(f"({LETTERS[i]}) {c}" for i, c in enumerate(choices))
+    letters = get_alphabet(alphabet)
+    if len(choices) > len(letters):
+        raise ValueError(f"选项数 {len(choices)} 超过可用标签数 {len(letters)}")
+    opts = "\n".join(f"({letters[i]}) {c}" for i, c in enumerate(choices))
     return f"Question: {question}\nOptions:\n{opts}\n{tail}"
 
 
-def resolve_label_ids(tokenizer, n_options: int, paren: bool = False) -> list[int]:
+def resolve_label_ids(
+    tokenizer, n_options: int, paren: bool = False, alphabet: str | None = None
+) -> list[int]:
     """返回前 n_options 个选项标签的单 token id。
 
     默认用裸字母（"A".."Z"）；paren=True 时用 "(A".."(Z"。
     两者在 Qwen 分词器里都是单 token，实测准确率差异 <1pp。
     若某个标签不是单 token，抛错而不是静默降级——静默降级会让读出悄悄错位。
     """
+    letters = get_alphabet(alphabet)
     ids: list[int] = []
-    for ch in LETTERS[:n_options]:
+    for ch in letters[:n_options]:
         form = f"({ch}" if paren else ch
         toks = tokenizer.encode(form, add_special_tokens=False)
         if len(toks) != 1:

@@ -178,6 +178,72 @@ class Salmonn2Adapter(ModelAdapter):
             )
         return readout_probs(out.logits[0, -1, :], label_ids)
 
+    def readout_with_hidden(self, audio_path: str, instruction: str, label_ids: list[int]):
+        """一次前向同时取回读出概率与末位隐状态。
+
+        隐状态用来回答一个和"换标签 token"等价的问题：模型的读出本身就是
+        `logit = W[h]` 的四行，所以在同一批 h 上重新学一组线性权重，
+        就等于"换一组标签行"。这样不必训练整个模型就能估出上限。
+        """
+        import torch
+        from readout import readout_probs
+
+        inputs = self.build_inputs(audio_path, instruction)
+        inputs = {k: v.to(self.device) for k, v in inputs.items() if hasattr(v, "to")}
+        with torch.inference_mode():
+            out = self.model(
+                input_ids=inputs["input_ids"],
+                attention_mask=inputs["attention_mask"],
+                audio_features=inputs["audio_features"],
+                audio_lengths=inputs["audio_lengths"],
+                audio_counts=inputs["audio_counts"],
+                output_hidden_states=True,
+            )
+        probs = readout_probs(out.logits[0, -1, :], label_ids)
+        h = out.hidden_states[-1][0, -1, :].float().cpu().numpy()
+        return probs, h
+
+    def score_continuation(self, audio_path: str, instruction: str, continuation: str):
+        """给"题面之后接着写 continuation"打对数似然分。
+
+        返回 (sum_logprob, n_tokens)。不做生成，一次 teacher-forcing 前向：
+        把 continuation 的 token 直接接在 assistant 轮开头，取它对应对数概率。
+
+        位置从**序列末尾**倒数取，而不是用 `len(input_ids)` 推算——模型会在
+        音频占位符处插入若干帧 embedding 和时间戳 embedding，扩增后的长度
+        不等于 input_ids 的长度，但追加的 token 始终在末尾。
+        """
+        import torch
+
+        tok = self.processor.tokenizer
+        cont_ids = tok.encode(continuation, add_special_tokens=False)
+        if not cont_ids:
+            raise ValueError("continuation 编码为空")
+
+        inputs = self.build_inputs(audio_path, instruction)
+        ids = inputs["input_ids"]
+        attn = inputs["attention_mask"]
+        cont = torch.tensor([cont_ids], dtype=ids.dtype, device=ids.device)
+        full_ids = torch.cat([ids, cont], dim=1)
+        full_attn = torch.cat([attn, torch.ones_like(cont)], dim=1)
+
+        inputs = {k: v.to(self.device) for k, v in inputs.items() if hasattr(v, "to")}
+        with torch.inference_mode():
+            out = self.model(
+                input_ids=full_ids.to(self.device),
+                attention_mask=full_attn.to(self.device),
+                audio_features=inputs["audio_features"],
+                audio_lengths=inputs["audio_lengths"],
+                audio_counts=inputs["audio_counts"],
+            )
+        n = len(cont_ids)
+        # 预测第 t 个续写 token 的是倒数第 n-t+1 行；整体取 logits[-(n+1):-1]
+        rows = out.logits[0, -(n + 1):-1, :].float()
+        lp = torch.log_softmax(rows, dim=-1)
+        tgt = torch.tensor(cont_ids, device=lp.device).view(-1, 1)
+        vals = lp.gather(1, tgt).squeeze(1)
+        return float(vals.sum()), n
+
 
 ADAPTERS: dict[str, type[ModelAdapter]] = {
     Salmonn2Adapter.name: Salmonn2Adapter,
