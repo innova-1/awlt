@@ -96,6 +96,9 @@ def main() -> None:
     ap.add_argument("--lora-r", type=int, default=4, help="0 表示不开 LoRA")
     ap.add_argument("--cal-weight", type=float, default=0.0)
     ap.add_argument("--seed", type=int, default=0, help="训练随机性（数据顺序、LoRA 初始化）")
+    ap.add_argument("--no-anchor", action="store_true",
+                    help="消融：不接 <|answer|>，直接在 assistant 轮末尾读 A–D。"
+                         "与蒸馏学生只差 token 这一项")
     ap.add_argument("--split-seed", type=int, default=0,
                     help="切分随机性。与 --seed 分开，才能在**同一批留出题**上比较不同训练种子")
     ap.add_argument("--device", default="cuda")
@@ -199,15 +202,18 @@ def run_worker(rank: int, world_size: int, args) -> None:
     def forward_logp(audio, question, choices, train_mode):
         inputs = adapter.build_inputs(audio, render(question, choices))
         ids, attn = inputs["input_ids"], inputs["attention_mask"]
-        anc = torch.tensor([[anchor_id]], dtype=ids.dtype, device=ids.device)
-        ids = torch.cat([ids, anc], dim=1)
-        attn = torch.cat([attn, torch.ones_like(anc)], dim=1)
+        if not args.no_anchor:
+            anc = torch.tensor([[anchor_id]], dtype=ids.dtype, device=ids.device)
+            ids = torch.cat([ids, anc], dim=1)
+            attn = torch.cat([attn, torch.ones_like(anc)], dim=1)
         inputs = {k: v.to(args.device) for k, v in inputs.items() if hasattr(v, "to")}
         with (torch.enable_grad() if train_mode else torch.inference_mode()):
             out = adapter.model(input_ids=ids.to(args.device), attention_mask=attn.to(args.device),
                                 audio_features=inputs["audio_features"],
                                 audio_lengths=inputs["audio_lengths"],
-                                audio_counts=inputs["audio_counts"])
+                                audio_counts=inputs["audio_counts"],
+                                # 只要最后一位的 logits：整条序列的 lm_head 输出是显存大头之一
+                                num_logits_to_keep=1)
             sub = out.logits[0, -1, :][label_ids].float() + delta
             return torch.log_softmax(sub, dim=-1)
 

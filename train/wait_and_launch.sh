@@ -17,7 +17,7 @@ shift 2
 SCRIPT=$1
 shift
 
-echo "[wait] 需要 >= ${NEED} MiB 空闲显存，每 60s 检查一次；日志 $LOG"
+echo "[wait] 需要 >= ${NEED} MiB 空闲显存，每 ${POLL_INTERVAL:-10}s 检查一次；日志 $LOG"
 
 while true; do
   GPU=$(nvidia-smi --query-gpu=index,memory.free --format=csv,noheader,nounits |
@@ -32,5 +32,5 @@ while true; do
     echo "[wait] 训练结束，退出码 $?；日志 $LOG"
     exit 0
   fi
-  sleep 60
+  sleep "${POLL_INTERVAL:-10}"
 done
