@@ -150,7 +150,8 @@ class Salmonn2Adapter(ModelAdapter):
     def decode(self, output_ids) -> str:
         return self.processor.decode(output_ids)
 
-    def forward_logits(self, audio_path: str, instruction: str, label_ids: list[int]):
+    def forward_logits(self, audio_path: str, instruction: str, label_ids: list[int],
+                       use_cache: bool | None = None):
         """一次前向，返回最后一个有效位置在 label_ids 上的概率。
 
         与 generate 走同一条输入构造路径（processor 会套 chat template 并注入音频
@@ -169,12 +170,14 @@ class Salmonn2Adapter(ModelAdapter):
         inputs = {k: v.to(self.device) for k, v in inputs.items() if hasattr(v, "to")}
 
         with torch.inference_mode():
+            kw = {} if use_cache is None else {"use_cache": use_cache}
             out = self.model(
                 input_ids=inputs["input_ids"],
                 attention_mask=inputs["attention_mask"],
                 audio_features=inputs["audio_features"],
                 audio_lengths=inputs["audio_lengths"],
                 audio_counts=inputs["audio_counts"],
+                **kw,
             )
         return readout_probs(out.logits[0, -1, :], label_ids)
 
