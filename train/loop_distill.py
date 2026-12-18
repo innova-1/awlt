@@ -107,6 +107,18 @@ class StepLayer(nn.Module):
         return self._run(hidden_states, self.step, **kwargs)
 
 
+def make_test_groups(samples, split_seed: int, test_frac: float,
+                     n_folds: int = 1, fold: int = 0) -> set:
+    """按 video_id 分组切分。n_folds>1 时为第 fold 折（groups[fold::n_folds] 作为测试）。"""
+    groups = sorted({video_id(s.id) for s in samples})
+    split_rng = random.Random(split_seed)
+    split_rng.shuffle(groups)
+    if n_folds > 1:
+        return set(groups[fold::n_folds])
+    n_test = max(1, int(len(groups) * test_frac))
+    return set(groups[:n_test])
+
+
 def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model-path", default="/ssd/yanjc/models/SALMONN-2-8B")
@@ -127,6 +139,8 @@ def parse_args() -> argparse.Namespace:
                     help="消融：不接 <|answer|>，直接在 assistant 轮末尾读 A–D")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--split-seed", type=int, default=0)
+    ap.add_argument("--n-folds", type=int, default=1, help="K 折 CV；>1 时与 --fold 配合")
+    ap.add_argument("--fold", type=int, default=0, help="第几折（0-based），测试组为 groups[fold::n_folds]")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--no-checkpoint", action="store_true")
@@ -186,11 +200,8 @@ def run_worker(rank: int, world_size: int, args) -> None:
 
     raw = [s for s in load_mmar(META, AUDIO_ROOT, limit=args.limit) if len(s.choices) == 4]
     samples = [s for s in raw if gold_index(s) is not None]
-    groups = sorted({video_id(s.id) for s in samples})
-    split_rng = random.Random(args.split_seed)
-    split_rng.shuffle(groups)
-    n_test = max(1, int(len(groups) * args.test_frac))
-    test_groups = set(groups[:n_test])
+    test_groups = make_test_groups(samples, args.split_seed, args.test_frac,
+                                   args.n_folds, args.fold)
     train = [s for s in samples if video_id(s.id) not in test_groups]
     test = [s for s in samples if video_id(s.id) in test_groups]
     train = [s for s in train if s.id in teacher]

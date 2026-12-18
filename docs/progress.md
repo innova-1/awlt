@@ -80,3 +80,23 @@
 | `fix_mistral_regex` | transformers 4.57.6 不认该参数 | 适配器里 try/except 降级 |
 | 断点续跑缓存空预测 | 报错的题被当成"已完成" | 只认非空预测 |
 | 浏览器禁用麦克风 | `http://` 下 `getUserMedia` 不可用 | 上传文件；录音需 HTTPS |
+
+## 2026-12-18 新增：looped transformer 5 折 CV（812 条 OOF）
+
+- 5 折训练（k=4 R=4 LoRA r=4；f2/f4 因 6 epoch 未收敛重训到 12 epoch），合并 812 条 OOF：
+  R=1 61.08% / R=2 60.84% / R=3 60.34% / R=4 59.85%；ECE 25.5% → 2.6%（R=4）。
+- oracle 75.00%（+13.92pp headroom），但置信度路由在留出半切/嵌套 CV 下不超过固定 R=1
+  （maxprob→R4：−0.20±0.91pp，胜率 43%）。详见 [`loop-cv5.md`](loop-cv5.md)。
+- 隐状态置信度探针（train 648 拟合）在 163 条留出上 AUROC 0.722 vs maxprob 0.693，
+  但路由收益未超 maxprob。
+
+### 2026-12-18 下午追加：联合训练 / 隐空间思考
+
+- 联合训练（CE 深监督 + 平均分布 CE + 置信头 BCE，5 折 OOF）：R1 61.82%（ECE 7.59%），
+  R2–R4 降到 60.10/58.50/55.30，ens4 59.98%，置信头 AUROC ~0.55；见 `loop-cv5.md`。
+- 隐空间思考（替代 looped）：
+  · 隐状态迭代精炼（`train/latent_refine.py`）：base 62.81% → 最优 62.19%，负结果；
+  · 隐空间思考 token（`train/latent_thought.py`，Coconut 式）：fold0 5 epoch 为
+    r1 30.72% / r2 59.04% / ens 59.64%，+10 epoch 续训中。
+- 路由信号搜索 + oracle logits 分析 + 路由模块：`eval/search_routing_signals.py`、
+  `eval/analyze_oracle_logits.py`、`eval/train_routing_module.py`；结果已记入 `loop-cv5.md`。

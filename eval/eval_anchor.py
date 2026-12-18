@@ -117,6 +117,8 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--dump", default=None, help="逐题预测落盘，便于和基线做配对检验")
+    ap.add_argument("--no-anchor", action="store_true",
+                    help="评测用 --no-anchor 训练的学生：不接 <|answer|>，直接读 assistant 轮末尾")
     args = ap.parse_args()
 
     ck = torch.load(args.ckpt, map_location="cpu", weights_only=False)
@@ -158,9 +160,10 @@ def main() -> None:
             t0 = time.time()
             inputs = adapter.build_inputs(r["audio"], render(r["question"], r["choices"]))
             ids, attn = inputs["input_ids"], inputs["attention_mask"]
-            anc = torch.tensor([[anchor_id]], dtype=ids.dtype, device=ids.device)
-            ids = torch.cat([ids, anc], dim=1)
-            attn = torch.cat([attn, torch.ones_like(anc)], dim=1)
+            if not args.no_anchor:
+                anc = torch.tensor([[anchor_id]], dtype=ids.dtype, device=ids.device)
+                ids = torch.cat([ids, anc], dim=1)
+                attn = torch.cat([attn, torch.ones_like(anc)], dim=1)
             inputs = {k: v.to(args.device) for k, v in inputs.items() if hasattr(v, "to")}
             out = adapter.model(input_ids=ids.to(args.device), attention_mask=attn.to(args.device),
                                 audio_features=inputs["audio_features"],
