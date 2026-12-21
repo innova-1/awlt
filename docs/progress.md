@@ -100,3 +100,105 @@
     r1 30.72% / r2 59.04% / ens 59.64%，+10 epoch 续训中。
 - 路由信号搜索 + oracle logits 分析 + 路由模块：`eval/search_routing_signals.py`、
   `eval/analyze_oracle_logits.py`、`eval/train_routing_module.py`；结果已记入 `loop-cv5.md`。
+
+### 2026-12-20：COCONUT 式 thought→answer 与 Qwen3-Omni-Thinking 评测
+
+- COCONUT 式 thought→answer（`train/latent_thought_gen.py`，fold0，4 个隐状态反馈步 +
+  生成答案 token，6 epoch，LoRA r=4）：官方 string_match 60.24%（100/166），
+  格式 100% 合法；对比生成式基线 63.86%、上一版 latent_thought 61.45%、loop R1 60.24%——无提升。
+- Qwen3-Omni-30B-A3B-Thinking MMAR（`eval/gen_mmar_qwen3omni_vllm.py`，vLLM 0.11.2，
+  TP=2，greedy，letter_text preset，官方 string_match）：**62.70%（627/1000）**；
+  36 条达到 max_new_tokens=2048 截断（stop-only 64.73%，624/964）。
+  分模态：speech 73.47、mix-sound-speech 73.85、music 43.20、sound 53.94；
+  分类型：Semantic 69.90、Perception 57.18、Signal 60.47、Cultural 58.16。
+  同题面 SALMONN-2-8B 零样本基线 62.6%（626/1000）。
+  HF generate 版（`eval/gen_mmar_qwen3omni.py`）约 240s/题，vLLM 版约 1.94s/题。
+
+### 2026-12-20：Qwen3-Omni-Thinking 复现 General Decision Models（arXiv 2610.03935 §6）
+
+对象：Qwen3-Omni-30B-A3B-Thinking × MMAR（815 道 4 选项题，官方 string_match）。
+产物在 `/home/yanjc/awlt_results/`（/ssd/yanjc 当日写入 ENOSPC，暂存本地盘）。
+
+- First-Token Decision Readout（无 chat、题面 + "The correct answer is ("，vLLM
+  structured_outputs.choice 限制到 A/B/C/D）：
+  · direct_plain 66.87%（545/815），conf 0.835，ECE ~0.160；
+  · direct_chat 66.75%，direct_letter 67.36%；
+  · 生成式答案同子集 62.09%（首 token 读出 +4.8pp，复现"读出优于生成"）。
+- Thinking 链末读出（接 greedily 生成的 reasoning 链）：
+  · chain_end 64.17%（conf 0.987，ECE ~0.306），chain_plain 64.42%，chain_letter 64.29%，
+    chain_natural 65.40%；相对 direct 修复 88 / 破坏 110——**thinking 未修复读出反而净损伤**，
+    与论文"几乎只修不坏"相反。
+- 2 条采样链（temp 0.6, top_p 0.95, top_k 20）链末平均 teacher q̄：
+  66.38%（541/815），conf 0.876，ECE ~0.183；vs direct 修复 88 / 破坏 92，
+  链间预测一致 617/815。
+- RRSD 自蒸馏（`train/rrsd_qwen3omni.py`，LoRA r=16 只挂 thinker 文本层
+  attention q/k/v/o，手写 LoRA；CE(q̄,p_θ)+0.05·KL(p0‖p_θ)；video_id 分
+  train 563 / val 122 / test 130；batch 8 + grad_ckpt，~4.7s/条）：
+  · eval 前 student(HF) val 63.93% test 69.23%，合并 66.67%；
+  · ep1：val 64.75% / test 71.54%，合并 68.25%，conf 0.734，ECE val 0.111 / test 0.045；
+    teacher 合并 67.46%，p0(vLLM) 合并 69.05%；
+  · ep2：val 63.11% / test 70.77%（过拟合，保存 ep1）。
+  · 结论：蒸馏没有超过直接读出（−0.8pp vs vLLM p0，+1.6pp vs HF base），
+    但**校准显著变好**（ECE 0.194→0.045~0.111，Brier 0.227→0.166~0.182）。
+- 备注：同模型 HF forward 与 vLLM readout 预测一致率 90%（110/122, 117/130），
+  精度差约 2-3pp（后端数值/预处理差异），跨后端比准确率需谨慎。
+
+### 2026-12-20 晚：按论文 F.1/F.2 设置重做 Qwen3-Omni 复现（修正版）
+
+对照原文修正了 prompt 模板、teacher/student 对齐、thinking 参数、链过滤、p0 来源与
+训练配置（`train/rrsd_paper_qwen3omni.py`，产物在 `/home/yanjc/awlt_results/`）：
+
+- F.1 模板（State/Question/Options + "The correct answer is ("），全部 1000 题 2–6 选项：
+  · direct_plain 65.5%（655/1000；4-choice 815 为 66.01%），direct_chat 65.6%；
+  · HF p0（同 prompt 同前向）：65.2%（652/1000；4-choice 65.64%）。
+- 论文 thinking 参数（同 body 的 chat 包装开 thinking，temp 1.0，max 4096，每题 2 链，
+  平均 683.5 tokens，38/2000 链无 </think>、45 条 length 截断）：
+  · teacher q̄ 68.0%（680/1000；4-choice 67.48%），相对 HF p0 修复 114 / 破坏 86
+    （净 +28），相对 vLLM direct 修复 115 / 破坏 90 —— **thinking 提升读出复现了**。
+  · 单链读出 conf ~0.98、ECE ~0.27–0.28；两链平均 conf 0.862、ECE 0.156。
+  · 两链 top 一致 730/1000；按论文 F.4 过滤（完整且一致）后 711 题，teacher 76.51%
+    （筛选子集，偏乐观）。
+- 修正版 RRSD（LoRA r=64 α=128 attention-only，lr 5e-5，3% warmup+cosine，1 epoch，
+  batch 8 + grad_ckpt，HF p0 锚定，train 503 / val 148 / test 146）：
+  · 学生蒸馏前 val 69.59% / test 67.81%（合并 68.71%），conf .846/.872，ECE .136/.177；
+  · ep1 val 71.62% / test 67.81%（合并 69.73%），conf .795/.817，ECE .117/.130，
+    Brier .172/.195；p0 合并 68.71%（val 67.57 / test 69.86）；
+  · ep1 vs base 配对 +7 题（McNemar p≈0.70），vs p0 +3 题（p≈0.74），不显著；
+  · 有 teacher 的 208 题子集：base 75.0% / ep1 76.9% / p0 75.0% / teacher 78.4%
+    （ep1 回收了约 57% 的 teacher 相对读出的差距）；
+  · 校准明显改善（ECE、Brier 均下降）。
+- 遗留偏差：LoRA 只挂 attention（MoE 专家 MLP 挂 LoRA 参数量不可行），训练集仅 503 题
+  （论文 39,279），Qwen3-Omni 3B 激活 vs Qwen3.8-27B dense，任务为 MMAR 音频。
+
+### 2026-12-20 晚追加：修正版 RRSD 3-epoch 调度（best ep1）
+
+- 同样 503 train / 148 val / 146 test，LoRA r=64 α=128，lr 5e-5 warmup+cosine 跨 3 epoch：
+  · ep1（best val，保存 `rrsd_paper_qwen3omni_e3.pt`）：val 74.32% / test 69.18%
+    （合并 71.77%，211/294），conf 0.771/0.792，ECE 0.075/0.102，Brier 0.171/0.174；
+  · ep2/ep3：val 73.65 / 73.65，test 67.81 / 67.81（过拟合）。
+- 配对：ep1 vs base +21/-12（p=0.163），vs p0 +26/-17（p=0.222）；合并 71.77% vs
+  base/p0 68.71%（+3.1pp）。
+- 有 teacher 的 208 题（val 103 + test 105，完整且两链一致）子集：
+  base 75.0% / p0 75.0% / transformer student 78.37% / teacher 78.37%（学生追平 teacher，
+  +7 题）；ep1 ECE 0.089/0.110 vs teacher 0.151/0.175。
+
+### 2026-12-21：RRSD best ckpt 的 MMSU 域外评测 + SALMONN KV 注入底座 Qwen3-8B
+
+**MMSU（5000 题，4 选 1，论文 F.1 题面，HF 读出；`eval/probes/eval_rrsd_mmsu.py`）**
+- base 66.74% vs `rrsd_paper_qwen3omni_e3.pt` 66.84%（n=5000，配对 189/194，p=0.838）
+  —— **域外准确率无提升**；
+- 校准明显改善：conf 0.875→0.806，ECE 0.185→0.124，Brier 0.224→0.184；
+- 分任务异质：synthetic_speech_detection +12.9pp、total_speaker_counting +6.7pp；
+  dialogue_turn_counting −11.1pp、background_scene_recognition −6.4pp。
+
+**SALMONN-2 KV → 底座 Qwen3-8B（`eval/probes/kv_inject_*.py`）**
+- 已确认 SALMONN-2 的底座是 Qwen3-8B（不是 Qwen2.5）：36 层 / hidden 4096 /
+  8 KV heads / head_dim 128，与 `/ssd/common/LLMs/Qwen3-8B` 同构。SALMONN 的
+  "KV 状态" = 底座 LLM 在 [音频+题面] 上的 past_key_values（音频经 connector 拼进
+  input embeddings，不是独立编码器 KV）。
+- 首 50 题（含 pilot）：SALMONN direct 71.43% / KV-direct(Qwen3-8B) 79.59% /
+  KV-chain（thinking 链末读出）77.55%；链内容确实基于音频（如准确复述对话内容）。
+- 全量 MMAR（994 道可评分题，同题面同读出，官方 gold 匹配）：
+  · SALMONN 自身 direct 59.66%；KV 注入 Qwen3-8B direct **62.98%**（+3.32pp，
+    配对 修复79/破坏46，p=0.004）；conf 0.727→0.773，ECE 12.7%→13.1%；
+  · 全量 thinking 链生成（1000 题，贪心 max 1024，KV 注入）正在跑，~4h。
