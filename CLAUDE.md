@@ -19,19 +19,19 @@
 | 模型 | `/ssd/yanjc/models/SALMONN-2-8B`（17.7 GB bf16） |
 | MMAR | `/ssd/yanjc/Data/audio/mmar/`（`meta/MMAR-meta.json`，`extract/audio/*.wav`） |
 | MMSU | `/ssd/yanjc/Data/audio/mmsu/`（`manifest.jsonl` + `wav16/`） |
-| MMAU-Pro | `/ssd/yanjc/Data/audio/mmaup/`（`test.parquet` + `data.zip` 45 GB，**尚未解压**） |
+| MMAU-Pro | `/ssd/yanjc/Data/audio/mmaup/`（`test.parquet` + `data.zip` 45 GB，C2C 预处理后可用 3,371 题） |
 | teacher | `/ssd/yanjc/results/anchor/teacher.json`（τ=1.30，648 行） |
 | 蒸馏产物 | `/ssd/yanjc/results/anchor/*.pt` |
 | 探针结果 | `/ssd/yanjc/results/probe_loop_v2.json`、`probe_loop.json` |
 | wandb 离线 | `/ssd/yanjc/log/awlt/wandb/` |
 
 - `/ssd` 是 NFS（`10.0.0.217:/ssd`），`/home` 是本地盘（只剩 14 G）。
-  换服务器时只有仓库、`~/.claude` 在本地盘上，其余全在共享盘。
+  仓库位于本地盘，`~/awlt_results` 指向 `/hdd/yanjc/awlt_results`。
 - 代理：`http_proxy=http://10.0.0.204:1080`（出网唯一出口）。
 - HF：`HF_HOME=/ssd/yanjc/hf_cache`；`HF_ENDPOINT=hf-mirror.com` 对部分组织返回 308，
   下载大文件时用 `env -u HF_ENDPOINT` 走直连。
 
-## 3. 现在的结论（数字）
+## 3. 早期基线（最新数据见 [结果](docs/results.md)）
 
 **MMAR（官方 string_match 口径）**
 
@@ -42,7 +42,7 @@
 | 位置边缘化 | **65.49%** | 994 |
 | 锚点蒸馏（留出） | 61.76% ± 0.94 | 163 |
 
-- 读出 ≈ 生成式（p=0.868），延迟约 1/2（中位 161 vs 230 ms）。
+- 读出 ≈ 生成式（p=0.868），中位延迟降低 30%（161 vs 230 ms）。
 - 边缘化 +2.81pp（p=0.011），ECE 12.84→6.97，代价 4.3× 前向。
 - 锚点蒸馏增益**不显著**（p=0.386）。
 
@@ -63,7 +63,11 @@
 k=4,R=2 最好也只有 49.0%，其余 26–32%（≈随机 25%）。
 **结论：预训练层只学过被调用一次，必须训练（阶段 1）才可能有效。**
 
-## 4. 下一步（按优先级）
+## 4. 下一步（2026-12-23）
+
+先看 [最新进展](docs/progress.md)。五折 CV、C2C 单卡复评、Epoch 2/3 迁移和回读首轮均已完成。下一轮优先做 Decision1 迁移与回读多种子对照。
+
+### 早期计划及命令（历史记录，不代表当前队列）
 
 1. **完成 looped transformer 阶段 1 训练**（脚本已写、smoke 通过、正式跑两次都被别人挤爆显存）：
    ```bash
@@ -99,7 +103,7 @@ k=4,R=2 最好也只有 49.0%，其余 26–32%（≈随机 25%）。
 - **只 kill 自己启动的进程**（精确匹配 cmdline），不碰别人的。
 - 长任务挂后台并写日志，立刻回话，不要守着轮询。
 - 汇报三件事：**主线进度 / 后台在跑什么（日志路径）/ 待决策**。
-- **MMSU 不能当训练集**（它是唯一大测试集，4547 条）——要训只能按 task 切两半。
+- **MMSU 不能当训练集**（全量 5,000 题，其中四选一 4,547 题）。
 - 训练/测试切分必须按 **video_id**（`train/anchor_distill.py` 里 `video_id()`，
   split-seed=0 → 648 训练 / 163 留出），避免同源片段泄漏。
 - **不要对 `/ssd/yanjc` 下的目录执行 `chmod`**——NFS 属性缓存有坑（`chmod 700` 之后连改回 775

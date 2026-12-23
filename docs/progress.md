@@ -4,7 +4,21 @@
 > 协议与细节见 [`mmar-eval.md`](mmar-eval.md)，数字与判读见 [`results.md`](results.md)。
 > **更新规则**：每完成一个实验或做出一个决定，追加一行。
 
-## 当前状态
+## 当前进展（2026-12-23）
+
+五个实验队列均已正常结束。详见 [分组结果、配对比较和来源](results.md)。
+
+- **Review Token**。MMSU 全量 5,000 题，文本回读 69.42%，音频回读 69.28%，直接答案监督 68.52%。两种回读差异不显著。
+- **COCONUT**。676 题增强版 Stage 4 已完成。独立 MMSU 上 K=1 为 68.34%，K=4 为 68.14%。续训 Full2 的 K=3 达 69.00%，ECE 27.91%。
+- **C2C**。MMAU-Pro 内部测试 Decision1 为 217/337（64.39%）。Epoch 3 在 MMAR 和 MMSU 上分别落后于同提示基线 5.13 和 11.88 个百分点。Decision1 的迁移结果尚缺。
+
+### 下一轮实验建议
+
+1. 冻结 Decision1 和验证集温度，复用迁移评测的 995 / 5,000 题清单，与同提示 SALMONN、Epoch 3 和分数融合逐题配对。
+2. 用相同种子组复跑答案监督、文本回读和音频回读，增加可训练参数量相近的无回读对照。固定训练题号、优化步数和计时条件。
+3. 先在训练侧独立验证集拟合温度，再报告域外准确率、ECE、NLL 和延迟。MMSU 仅作测试。
+
+## 早期基线与历史记录
 
 阶段 ①（评测基线）已完成：SALMONN-2-8B 在 MMAR 官方口径下 **62.60%（626/1000）**，
 模型卡 64.5，差 1.9pp。demo 网页版可用。
@@ -12,7 +26,7 @@
 **SII-Decision 复现（论文 arXiv 2610.03935 第 6 节）：第一步成立，第二步不成立。**
 
 - 题面对齐后，首 token 读出 **62.80% vs 生成式 62.60%**（p=0.868，无法区分），
-  中位延迟 161 ms vs 230 ms——**同等准确率、延迟约降一半**；
+  中位延迟 161 ms vs 230 ms——**未发现显著准确率差异，中位延迟降低 30%**；
 - 但模型没有原生 thinking，提示词强制的"先描述再读"把准确率从 72% 拉到 56%
   （50 条，修复 1 / 破坏 9），RRSD 的前提不成立，不进蒸馏训练。
 
@@ -21,7 +35,7 @@
 - 位置边缘化（同题按全部选项顺序各读一次再平均）：994 题 **65.49% vs 62.68%**（p=0.011），
   ECE 12.84% → 6.97%，代价 4.3 次前向；
 - 锚点 token + LoRA 把它压成 1 次前向：MMAR 留出三种子 **61.76% ± 0.94pp**（基线 60.12%，
-  不显著）；MMSU 全量 **68.64%** vs 生成式 64.46%（论文 69.5）；
+  不显著）；MMSU 四选一 **68.64%** vs 生成式 64.46%（论文 69.5）；
 - 校准改善（ECE 4.2% vs 15.3%）**大部分可以用一个温度参数事后达到**（基线 14.61% → 7.99%），
   token 的独特贡献未证实；
 - 低置信度时回退到边缘化**没有收益**，说明这些题是信息不足，不是算得不够。
@@ -48,15 +62,11 @@
 | 14 | 双环境隔离 | `awlt` = transformers 4.57.6（SALMONN）；`/ssd/yanjc/envs/qwen35` = 5.27.1（Qwen3.5），共用 torch 2.9 | `docs/environment.md` |
 | 15 | 去偏尝试（换标签/似然/先验除法） | 四套字母表都有偏置（数字最平 +4.0pp）；逐选项似然 44.7–50.8%，远低于读出；先验除法无收益 | `sii-rrsd.md` §2.7 |
 | 16 | 位置边缘化 | 994 题 **65.49% vs 62.68%（p=0.011）**，ECE 12.84→6.97；代价 4.3× 前向 | §2.7(e) |
-| 17 | 锚点 token + LoRA 蒸馏 | MMAR 留出三种子 61.76±0.94pp（基线 60.12，p=0.386）；MMSU 全量 **68.64%** vs 生成式 64.46% | §2.8 |
+| 17 | 锚点 token + LoRA 蒸馏 | MMAR 留出三种子 61.76±0.94pp（基线 60.12，p=0.386）；MMSU 四选一 **68.64%** vs 生成式 64.46% | §2.8 |
 | 18 | 消融：纯 LoRA + CE | 61.35%，平均置信 **94.0%**——CE 把置信度推满，token 的独特贡献未证实 | §2.8 |
 | 19 | 可靠性分析 + 温度 | 学生 ECE 4.17%（MMSU）/5.99%（MMAR）；基线温度缩放后可到 7.99%，大部分校准优势可由单参数替代 | `figures/reliability.svg`、§2.8 |
 
-## 进行中
-
-- 无。
-
-## 下一步（短期，按优先级）
+## 早期实验计划（历史记录）
 
 | # | 事项 | 为什么现在做 | 预估 |
 |---|---|---|---|
@@ -202,3 +212,201 @@
   · SALMONN 自身 direct 59.66%；KV 注入 Qwen3-8B direct **62.98%**（+3.32pp，
     配对 修复79/破坏46，p=0.004）；conf 0.727→0.773，ECE 12.7%→13.1%；
   · 全量 thinking 链生成（1000 题，贪心 max 1024，KV 注入）正在跑，~4h。
+
+### 2026-12-21：全量 MMAR（994 题）SALMONN KV 注入 Qwen3-8B 三种读出终版结果
+
+| 读出 | 准确率 | conf | Brier | ECE |
+|---|---:|---:|---:|---:|
+| SALMONN-2 direct | 59.66% | 0.727 | 0.208 | 0.127 |
+| KV-direct（Qwen3-8B + SALMONN KV） | 62.98% | 0.773 | 0.214 | 0.131 |
+| KV-chain（thinking 链末读出） | 63.28% | 0.975 | 0.346 | 0.300 |
+
+- KV-direct vs SALMONN direct：修复 79 / 破坏 46，p=0.004，+3.32pp；
+- KV-chain vs KV-direct：修复 123 / 破坏 120，p=0.898 —— **链没有超过 KV 直接读出**；
+- KV-chain vs SALMONN direct：修复 161 / 破坏 125，p=0.038（主要增益来自音频 KV 注入本身）；
+- 链 116/994 在 1024 token 截断，平均 488 tokens；排除截断 n=878：SALMONN 61.73 / KV-direct 64.69 / KV-chain 65.15。
+
+**C2C-lite 探针（`train/c2c_sii4b.py`，SALMONN KV → SII-Decision-4B，8 个 full-attn 层，rank64）**
+- text-only SII-Decision-4B MMAR 40.34%（n=994；split val 40.54 / test 35.86）；
+- fuser 训练 10 epoch 迅速过拟合：ep1 val 39.19/test 40.69，ep2 起 val 掉至 23–30%、ECE 0.65；
+  需要更小可训练参数/强正则（只训 gate 或加 dropout）才值得继续。
+
+### 2026-12-21 晚：looped oracle（75%）进一步分析（`loop_cv5_oof_e12.per_r.json`, n=812）
+
+- 分折 oracle：75.3 / 77.7 / 74.6 / 76.1 / 71.2（n=155–169，稳定，不是单折拉高）。
+- 有效独立尝试数 ≈ **1.47**：若 R1(61.08%) 的 4 次尝试独立，oracle 应 ≈97.7%，实际 75.0%——
+  R2–R4 高度相关，多步循环没有提供独立证据。
+- oracle 随 R 累加：R1 61.08 → (1,2) 67.61 → (1,2,3) 71.31 → (1..4) 75.00。
+- 可用选择器都停在 ~62%：ens2 61.58 / ens3 62.44 / ens4 62.56 / 多数投票 62.56 /
+  置信度加权 62.19 / argmax_R conf 61.82 / argmin_R entropy 61.58 / log-mean 62.68。
+- 分歧分层（R2–R4 与 R1 不同的个数）：0 个 n=511 acc 73.8；1 个 n=127 R1 40.9、ens4 41.7、
+  oracle 73.2；2 个 n=100 R1 43.0、ens4 42.0、oracle 80.0；3 个 n=74 R1 32.4、ens4 48.7、oracle 79.7
+  → 分歧能标出高 headroom 题（oracle ↑），但**方向不可靠**（R1 在这些层仍高于 ens4）。
+- gold 排名分解（R1）：rank2 n=151 → oracle 51.0%；rank3 n=101 → 25.7%；rank4 n=64 → 15.6%。
+- 轨迹特征 AUROC（预测 fixable）：R1 maxprob 0.209（反）、R1 entropy 0.792、平均 posterior drift 0.808、
+  R2–R4 与 R1 分歧数 0.885；但按 drift 前 50% 切 ens4 仍只到 62.68%（+1.6pp）。
+- 结论：oracle 13.9pp 的 headroom 主要是“模型改主意时偶尔改对”，没有可兑现的号；要接近它需要
+  **外部 verifier / 独立证据源**，而不是同层循环。
+- MMAU-Pro：KV 抽取完成（3372 题，<=180s，75GB）；C2C 官方配方训练已启动
+  （`train/c2c_mmaup_sii4b.py`，train 2698 / val 337 / test 337，151M 参数 C2CProjector×8）。
+
+### 2026-12-21 傍晚：oracle 75% 的实现路径分析（loop CV5 OOF，n=812）
+
+- 候选并集 oracle 很容易超过 75%：loop R1–4 75.00%；+teacher 78.20%；
+  +salmonn direct 77.22%；+kv-direct 77.71%；+kv-chain 83.25%；
+  loop+teacher+salmonn+kvdirect+kvchain 85.96%。
+  Qwen3-Omni RRSD student 与 loop 重叠 240 题：Omni 71.25%、loop R1 60.83%、
+  oracle(loop+Omni) 88.33%。
+- 但可兑现的选择器仍停在 63–66%：ens4 62.56%；8 源概率求和 66.26%；
+  majority vote 63.18%；5 折 stacking LR（log-prob 特征）65.64%。
+- 隐状态探针（loop_k4_r4.hidden.pt，648/163）：test R1 58.28%、ens4 59.51%、
+  oracle 71.78%；linear probe 选 R 全部选到 R4（60.12%），直接 4 类探针 23.9%，
+  线性隐状态探针不可行（与之前 conf probe AUROC≈0.55、router AUROC 0.843 一致）。
+- 结论：要真的 >75%，缺的不是候选（候选池已到 86–88%），而是 verifier/选择器。
+  可行方向：(1) 用更强音频模型（Qwen3-Omni/Qwen3.8-27B）做 candidate verifier；
+  (2) 直接用 Qwen3-Omni RRSD student（自身 71.8%）+ loop 联合置信融合；
+  (3) 训练非线性 verifier（候选条件化，跨模型一致性特征）而非线性 probe。
+
+### 2026-12-21 晚：loop 模型的循环位移去偏评测（`eval/eval_loop_cyclic.py`）
+
+5 折 CV checkpoint（fold2/4 用 e12 版本，与 OOF per_r.json 同源）逐题做 k=4 次选项循环位移，
+R=4 读出后按内容对齐平均（位置边缘化），合并为 812 题 OOF：
+
+| 读法 | 准确率 | 平均置信 | ECE |
+|---|---:|---:|---:|
+| R1（基线） | 61.08% | 0.864 | 0.2553 |
+| R4 | 59.85% | 0.603 | — |
+| ens4 | 62.56% | — | — |
+| **cyclic 位置边缘化** | **64.90%** | 0.571 | **0.0793** |
+
+- cyclic vs R1：修复 91 / 破坏 60，**McNemar p=0.0144**，+3.82pp —— 统计显著；
+- oracle（R1–4 任一对）不变：75.00%；R1–4 ∪ cyclic → 78.45%；
+- 轮换一致性更正（12 月 23 日复核）。四次都预测同一字母的有 32/812（3.94%）。将第 r 次轮换的预测位置 j 映射回 (j−r) mod 4 后，四次都选择同一答案内容的有 394/812（48.52%）。内容一致组的聚合准确率为 82.23%，其余 418 题为 48.56%。原聚合概率已正确对齐，64.90% 无需修改。
+- cyclic 平均每次预测消耗 k×4 前向 ≈ 4 倍延迟。
+
+结论：仅修正 C 偏置（位置边缘化）就能把 SALMONN loop 读出从 61.08% 拉到 64.90%
+（p<0.02），已高于 ens4 的 62.56%，且 ECE 从 0.26 降到 0.08；但 oracle 并集上限
+（75%→78.45%）只是新增一个额外候选，选择器难题依然存在。
+
+### 2026-12-21 晚：隐空间思考方法族对比（PPLT vs loop vs cyclic，n=812 OOF）
+
+| 方法 | 机制 | 准确率 |
+|---|---|---:|
+| loop R1 | 串行重复最后 4 层，无输入扰动 | 61.08% |
+| loop ens4 | 4 步概率平均 | 62.56% |
+| PPLT（并行 slot tokens，K=4，learned 选择头） | 单次前向、静态 slot 嵌入、锚点汇聚 | **64.41%**（5 折 OOF） |
+| cyclic（选项循环位移边缘化） | 4 次串行前向、外部结构扰动 | **64.90%** |
+| Qwen3-8B kvdir / kvchain | 跨底座独立证据 | 62.32 / 62.93% |
+
+关键结论：
+- **PPLT 与 cyclic 的 oracle 并集 = 74.88%，几乎等于 loop R1–4 的 oracle 75.00%**；
+  二者各自独救/未救的题数也对称（66 vs 65）。三种"隐空间思考"访问的是
+  **同一个可救题集合**——它们只是同一底层表征的不同扰动方式，互相之间没有
+  新增可救题（新增候选只能来自跨模型证据：qdir/qchain 把 oracle 抬到 83–84%）。
+- PPLT 与 cyclic 的预测一致率 71.4%，置信 Spearman 相关 0.637：PPLT 学到的
+  slot 嵌入 ≈ 在模型内部近似"位移平均"（去偏），不是新推理。
+- 融合：2×PPLT+2×cyclic+qdir+qchain = **68.10%**（n=812，超过此前最优 67.0%）；
+  oracle(loop R1-4 ∪ PPLT ∪ cyclic ∪ qdir ∪ qchain) = 87.68%。
+- 三方一致（PPLT==cyclic==qchain）436 题，准确率 83.94%；PPLT==cyclic 一致 580 题
+  准确率 76.21%，分歧 232 题两者都只有 ~35%。
+
+### 2026-12-22：Coconut 显式→隐式课程训练（`train/coconut_salmonn.py`，fold0，n=166）
+
+借鉴 Hao et al. 2024（Coconut）：stage 0 显式 CoT SFT；stage k 把 CoT 最后 k 段替换为
+k 个连续 thought（上一步末位隐状态→下一步输入嵌入，无语言 token），前面显式段 teacher-forcing。
+教师链来自 `/home/yanjc/awlt_results/kv_mmar/chain_rows.json`（Qwen3-8B + SALMONN KV 贪心，
+812 题，链准确率 62.9%，非截断且答对 464 条；fold0 训练 ~371 条）。
+LoRA q_proj r=4，每阶段重开 AdamW（lr 1e-4），约 10 min/stage。
+
+| stage | mode | acc（fold0 test，n=166） |
+|---|---|---:|
+| 0 | prefix（全显式 SFT） | 52.41% |
+| 1 | prefix | 57.23% |
+| 1 | latent_only | 47.59% |
+| 2 | prefix | 60.24% |
+| **2** | **latent_only** | **61.45%** |
+| 3 | prefix | 61.45% |
+| 3 | latent_only | 60.84% |
+| 4 | prefix | 61.45% |
+| 4 | latent_only | 60.84% |
+
+- stage2 latent_only 61.45% 已超过 loop R1（fold0 60.24%），与 latent_thought/latent_thought_gen 持平。
+- stage3/4 饱和（60.84%），说明当前 LoRA r=4 在 2 个 thought 附近达到容量上限。
+- stage0 只有 52.41%（训练集 ~371 条，显式 CoT SFT 本身就欠拟合），需要更多 epoch 或更大 LoRA。
+- 下一步：(1) 5 折 OOF；(2) 增大 LoRA r=8/16 或 stage0 epoch 增到 4；(3) 对比 latent_only stage2
+  与 cyclic/PPLT（同在 fold0 test 166 题上）——方向更清晰后再跑全折。
+
+### 2026-12-22：C2C MMAU-Pro 训练（再次启动）
+
+首次跑出现 KeyError：prep 阶段有 1 条（d24b98c4-...）被 try/except 跳过，
+但 `train_ids` 在 prep 前生成包含了该 id，导致训练循环崩溃。
+修复：`train_ids` / `val_ids` / `test_ids` 在 prep 后过滤掉不在 `examples` 中的 id。
+同时修复 `loss_sum += float(loss)` 应加 `.item()`（消除 requires_grad 警告）。
+Prep 耗时 5567s（约 93 min）处理 3372→3371 条；等 GPU 空闲后重启。
+
+### 2026-12-22 续：Coconut 全量训练（Hu 式 vs 5 折）、C2C 两次崩溃根因、Qwen3-14B 下载
+
+**Coconut train-all（LoRA r=8，stage0 4 epoch，464 条训练 / 812 评测）**
+- 812 全集：s0 56.28 / s1 58.00 / s2 63.30（latent 62.68）/ s3 65.89（64.90）/ s4 69.33（68.72）
+- 但 464 条是训练集内样本，stage0 in-sample 已 93.5%（记忆）；真正留出的是 348 条
+  （链错或截断的难例，SALMONN direct 36.78 / loop R1 39.37 / cyclic 41.95 / PPLT 42.82）：
+  s0 6.61 / s1 latent 29.02 / s2 latent 38.79 / s3 39.66 / s4 latent 40.23，仅与 loop R1 持平。
+- 结论：464 条正确链不足以支撑全量训练，全量训练=记忆。需要扩大正确链数据（Qwen3-14B
+  教师 + 采样/拒绝采样），5 折 OOF（fold0 stage2 latent_only 61.45%）仍是最公平的估计。
+
+**C2C MMAU-Pro（train/c2c_mmaup_sii4b.py）**
+- 第二次崩溃在 epoch1 结束进入 evaluate 时：`projectors.eval()` 后官方 C2CProjector
+  走 `key_gate = (key_gate_logit > 0).float()` → 输出 fp32；官方 RosettaModel 写回
+  bf16 cache 时 copy_ 隐式 cast，而我们的 FusingCache 直接做算术把 cache 提成 fp32
+  → sdpa dtype 报错。修复：proj 输出 `.to(keys.dtype)`。smoke --eval-only 通过。
+- 加了预处理缓存 `c2c_mmaup_examples_v1_all.pt`（`--no-reuse-prep` 可禁用），
+  多卡时 rank0 建缓存、其余 rank barrier 后加载，避免每次重跑 2h prep。
+- KeyError 根因：prep 前按 keep 生成 split ids，prep 跳过 1 条后训练循环 KeyError；
+  已改为 prep 完后再按 `examples.keys()` 切分（对齐官方先建 dataset 再切分）。
+- 修复后重启命令被用户打断，当前未运行。
+
+**Qwen3-14B**
+- 本地 /ssd/common/LLMs 只有 Qwen3-14B-FP8；已下载 BF16 到 `/ssd/common/LLMs/Qwen3-14B`
+  （28G，8 shards + tokenizer，curl+proxy 脚本 `tools/dl_qwen3_14b.sh`，hf_hub 走 xet 失败）。
+- Qwen3-14B 与 SALMONN 底座 Qwen3-8B 的 KV 头/头维相同（8 heads × 128），层数 40 vs 36、
+  hidden 5120 vs 4096；可先做 layer 对齐直接注入 SALMONN KV 测 direct 读出，再加 projector。
+
+### 2026-12-22 下午：Qwen3-14B 教师三条路径测试 + 8B 采样拒绝采样
+
+**Qwen3-14B（/ssd/common/LLMs/Qwen3-14B，28G BF16）**
+- ① SALMONN KV 按层最近邻直接注入 14B，direct 读出（`eval/probes/kv_inject_qwen14.py`，50 题）：
+  **32.0%**（同 50 题 8B direct 62% / 8B kv-chain 64%）——跨模型 KV 空间不兼容，直接注入失败。
+- ② 14B 文本 + 8B 链音频描述作上下文，direct 读出（`qwen14_text_from_chain.py`，50 题）：
+  **62.0%**，与 8B kv-chain 64% 持平。
+- ③ 14B 文本 + 8B 链描述 + thinking 生成（10 题）：**60.0%**（6/10），逐题预测与 8B chain
+  完全相同（6/10）——14B 在复述描述里的结论，信息瓶颈在描述不在推理模型；~16s/题。
+- 结论：14B 走这两条廉价路径无增益；要用 14B 必须训 C2C 式 SALMONN→14B projector（40 层全 attention）。
+
+**8B 采样 + 拒绝采样扩充教师链（`eval/probes/kv_sample_chains.py`）**
+- 目标：812 题中现有链答错或截断的 348 题（301 答错 + 47 截断但答对），每题采样 4 条
+  （T=0.7, top_p=0.9, max_new_tokens=768），用链尾 "The correct answer is (" 读出判对错，保留答对的链。
+- 已启动后台任务（GPU 5，单进程，日志 `awlt_results/log/sample_chains.log`，输出
+  `awlt_results/kv_mmar/sampled_chains/shard0.jsonl`），预计 6–8h（冒烟 2 题×2 采样 105s）。
+- 完成后：正确链覆盖 464 → 预计 600–700 条，可重跑 Coconut 训练/5 折 OOF。
+
+### 2026-12-22 下午续：代码检查与修复
+
+- C2C `total_steps` 多卡 bug：原来按全局 train_ids 算（1014 步），每 rank 实际只做
+  169 步/epoch（3 epoch=507 步）→ linear scheduler 只衰减一半、gate 温度 anneal 慢一倍。
+  已改为 per-rank：`steps_per_epoch=ceil(ceil(N/ws)/accum)`，`total_steps=steps_per_epoch*epochs`。
+- C2C 多卡步数不一致死锁风险：shard 差 1 时 ceil(len/accum) 可能不同 → 改为把每个 rank
+  的 shard 补齐/截断到 `steps_per_epoch*accum`。
+- C2C `[before] val` 在 rank0 重复跑两次 evaluate → 合并为一次。
+- 之前已修：prep 后切分（KeyError）、eval dtype fp32 cast、gloo barrier 30min 超时
+  （改轮询缓存 + timeout 6h）、prep 缓存。
+- Coconut `--train-all` 评测增加 heldout/in-sample 自动分报（避免 in-sample 虚高）。
+- `tools/merge_sampled_chains.py`：合并贪心链+采样链，只保留正确且未截断，每题选最短；
+  另输出全部正确链 jsonl。测试（55/348 题已采）：rescue 37 题，全集 good 464→501（812 有效题）。
+- 采样脚本加答案行提前停止（链长中位数 304 vs 489，~40s/题）；早停正则不覆盖
+  "the answer is (X)" 写法（无碍筛选）。
+- Qwen3-14B 三条路径结论：直接注入 32%（失败）、文本描述 62% vs 8B 64%（无增益）、
+  thinking 60% 且逐题复述 8B 结论（无增益）。
+
+### 2026-12-23 复评完成
+
+单卡复评替代旧多卡汇总。COCONUT 深度、回读和 C2C 迁移结果已按题号核对，见 [实验复核](results.md)。
