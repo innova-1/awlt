@@ -2,6 +2,8 @@
 import json, sys, statistics
 from pathlib import Path
 data=json.loads(Path('batch.json').read_text())
+excluded=json.loads(Path('excluded.json').read_text())
+assert set(excluded).issubset({q["uid"] for r in data for q in r["items"]})
 d=Path("results")/(sys.argv[1] if len(sys.argv)>1 else 'cpu')
 modes=['text','audio','video','av','swap_audio','swap_video']
 table={}
@@ -21,8 +23,9 @@ for r in data:
             diffs.append((b['id'],mode,b['diff'],round(b['single']['total_ms']),round(b['total_ms'])))
     if len(group)==6:
         for j,q in enumerate(r['items']):
+            if q['uid'] in excluded: continue
             table[q['uid']]={**{mode:group[mode][j] for mode in modes},'q':q}
-print('clips',len(data),'saved',len(list(d.glob('*.json'))),'paired questions',len(table))
+print('clips',len(data),'saved',len(list(d.glob('*.json'))),'timing only',len(excluded),'paired questions',len(table))
 for b in diffs:print('cached-vs-direct, direct/shared ms',*b)
 for kind in ['all','Audio','Visual','Audio-Visual']:
     part=[v for v in table.values() if kind=='all' or v['q']['kind']==kind]
